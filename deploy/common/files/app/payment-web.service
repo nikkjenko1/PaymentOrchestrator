@@ -1,0 +1,33 @@
+[Unit]
+Description=Payment Orchestrator Web UI
+After=network.target
+
+[Service]
+User=payment-web
+# The content root is the working directory. The static files are found from there.
+WorkingDirectory=/opt/payment-orchestrator/web
+ExecStart=/usr/bin/dotnet /opt/payment-orchestrator/web/PaymentOrchestrator.Web.dll
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5001
+# Keep the trailing slash. PaymentApi uses relative paths, which need it if the base URL gets a path.
+Environment=PaymentApi__BaseUrl=http://127.0.0.1:5000/
+# The Data Protection keys of the Web UI go to $HOME/.aspnet. systemd sets $HOME from the passwd entry,
+# which is the state directory. Thus a restart does not log users out.
+StateDirectory=payment-web
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# The Web UI talks only to the API on 127.0.0.1. The API calls the gateways, so it has no such limit.
+IPAddressDeny=any
+IPAddressAllow=localhost
+# No MemoryDenyWriteExecute: the .NET JIT writes machine code to memory and then runs it.
+
+[Install]
+WantedBy=multi-user.target

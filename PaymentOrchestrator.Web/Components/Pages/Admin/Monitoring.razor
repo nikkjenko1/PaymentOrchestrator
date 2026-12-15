@@ -1,0 +1,107 @@
+@page "/admin/monitoring"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject PaymentApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Monitoring</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-2">Monitoring</MudText>
+<MudText Class="mb-4">
+    The API reads Prometheus on the VM. Prometheus checks the alert rules every 15 seconds.
+    For graphs and queries, open Prometheus. It asks for the password in /root/prometheus-credentials.
+</MudText>
+
+<MudStack Row="true" Class="mb-4">
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CheckAsync" Disabled="checking">
+        @(checking ? "Checking..." : "Check again")
+    </MudButton>
+    @* The Blazor router handles a same-site link itself, and it has no /prometheus/ page. A new tab skips the router. *@
+    <MudButton Variant="Variant.Outlined" Href="/prometheus/" Target="_blank" EndIcon="@Icons.Material.Filled.OpenInNew">
+        Open Prometheus
+    </MudButton>
+</MudStack>
+
+@if (status is { Available: false })
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">Monitoring is not available. @status.Error</MudAlert>
+}
+
+<MudText Typo="Typo.h6" Class="mb-2">Alerts</MudText>
+<MudDataGrid Items="status?.Alerts" Dense="true" Hover="true" SortMode="SortMode.None" Loading="checking" Class="mb-6">
+    <Columns>
+        <TemplateColumn Title="State">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Color="@(context.Item.State == "firing" ? Color.Error : Color.Warning)">
+                    @context.Item.State
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn Property="a => a.Name" Title="Alert" />
+        <PropertyColumn Property="a => a.Severity" />
+        <PropertyColumn Property="a => a.Summary" />
+        <PropertyColumn Property="a => a.ActiveAt.LocalDateTime" Title="Active since" />
+    </Columns>
+    <NoRecordsContent>@(status is { Available: true } ? "No alert is firing or pending." : "")</NoRecordsContent>
+</MudDataGrid>
+
+<MudText Typo="Typo.h6" Class="mb-2">Scrape targets</MudText>
+<MudDataGrid Items="status?.Targets" Dense="true" Hover="true" SortMode="SortMode.None" Loading="checking">
+    <Columns>
+        <PropertyColumn Property="t => t.Job" />
+        <PropertyColumn Property="t => t.Instance" />
+        <TemplateColumn Title="Scrape">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Color="@(context.Item.Health switch { "up" => Color.Success, "down" => Color.Error, _ => Color.Default })">
+                    @context.Item.Health
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Probe">
+            <CellTemplate>
+                @if (context.Item.ProbeSuccess is bool success)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="@(success ? Color.Success : Color.Error)">@(success ? "OK" : "Failed")</MudChip>
+                }
+                else
+                {
+                    <span>-</span>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Last scrape"><CellTemplate>@context.Item.LastScrape?.LocalDateTime</CellTemplate></TemplateColumn>
+        <PropertyColumn Property="t => t.LastError" Title="Last error" />
+    </Columns>
+</MudDataGrid>
+
+@if (status is not null)
+{
+    <MudText Typo="Typo.caption" Class="mt-2">Checked at @status.CheckedAt.LocalDateTime</MudText>
+}
+
+@code {
+    private MonitoringResponse? status;
+    private bool checking;
+
+    protected override Task OnInitializedAsync()
+    {
+        return CheckAsync();
+    }
+
+    private async Task CheckAsync()
+    {
+        checking = true;
+        try
+        {
+            status = await Api.GetMonitoringAsync();
+        }
+        catch (HttpRequestException ex)
+        {
+            status = null;
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            checking = false;
+        }
+    }
+}

@@ -1,0 +1,3 @@
+*.sh eol=lf
+deploy/** eol=lf
+Vagrantfile eol=lf

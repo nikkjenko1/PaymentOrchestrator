@@ -1,0 +1,133 @@
+@page "/cybersource/payment-links"
+@attribute [Authorize]
+@inject PaymentApi Api
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+
+<PageTitle>Payment links</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">Payment links</MudText>
+
+<MudPaper Class="pa-4 mb-6">
+    <MudText Typo="Typo.h6" Class="mb-2">New payment link</MudText>
+    <MudStack Row="true" AlignItems="AlignItems.End">
+        <MudSelect T="Guid?" @bind-Value="gatewayAccountId" Label="Gateway account">
+            @foreach (GatewayAccountResponse account in accounts)
+            {
+                <MudSelectItem Value="@((Guid?)account.Id)">@account.GatewayCode @(account.Sandbox ? "(sandbox)" : "")</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="merchantReference" Label="Reference" />
+        <MudNumericField @bind-Value="fare" Label="Fare" Min="0m" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(gatewayAccountId is null || busy)" OnClick="CreateAsync">Create</MudButton>
+    </MudStack>
+    @if (paymentUrl is not null)
+    {
+        <MudAlert Severity="Severity.Success" Class="mt-4">
+            <MudLink Href="@paymentUrl" Target="_blank">@paymentUrl</MudLink>
+        </MudAlert>
+    }
+</MudPaper>
+
+<MudDataGrid Items="payments" Dense="true" Hover="true" SortMode="SortMode.None">
+    <Columns>
+        <PropertyColumn Property="p => p.CreatedAt.LocalDateTime" Title="Created" />
+        <PropertyColumn Property="p => p.Status" />
+        <TemplateColumn Title="Amount"><CellTemplate>@PaymentApi.DisplayAmount(context.Item)</CellTemplate></TemplateColumn>
+        <PropertyColumn Property="p => p.MerchantReference" Title="Reference" />
+        <TemplateColumn Title="Link">
+            <CellTemplate>
+                @if (context.Item.Status == TransactionStatus.RedirectRequired)
+                {
+                    <MudLink Href="@context.Item.RedirectUrl" Target="_blank">Open</MudLink>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn>
+            <CellTemplate>
+                <MudButton Size="Size.Small" Disabled="busy"
+                           OnClick="@(() => RunGatewayActionAsync(() => Api.RefreshCybersourceStatusAsync(context.Item.Id)))">Refresh</MudButton>
+                @if (context.Item.Status == TransactionStatus.Succeeded)
+                {
+                    <MudButton Size="Size.Small" Color="Color.Error" Disabled="busy" OnClick="@(() => RefundAsync(context.Item))">Refund</MudButton>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<GatewayAccountResponse> accounts = [];
+    private List<TransactionResponse> payments = [];
+    private Guid? gatewayAccountId;
+    private string merchantReference = "";
+    private decimal fare;
+    private string? paymentUrl;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        accounts = [.. (await Api.GetGatewayAccountsAsync()).Where(a => a.GatewayCode == GatewayCodes.Cybersource)];
+        await LoadPaymentsAsync();
+    }
+
+    private async Task LoadPaymentsAsync()
+    {
+        payments = [.. (await Api.GetTransactionsAsync())
+            .Where(t => t.GatewayCode == GatewayCodes.Cybersource && t.Operation == TransactionOperation.Debit)];
+    }
+
+    private Task CreateAsync()
+    {
+        paymentUrl = null;
+        return RunGatewayActionAsync(async () =>
+        {
+            GatewayTransactionResponse link = await Api.CreatePaymentLinkAsync(new CreatePaymentLinkRequest(gatewayAccountId!.Value, merchantReference, fare));
+            paymentUrl = link.RedirectUrl;
+            return link;
+        });
+    }
+
+    private async Task RefundAsync(TransactionResponse payment)
+    {
+        bool? confirmed = await Dialogs.ShowMessageBoxAsync(
+            "Refund payment",
+            $"Refund {PaymentApi.DisplayAmount(payment)} for {payment.MerchantReference}? This cannot be undone.",
+            yesText: "Refund", cancelText: "Cancel");
+        if (confirmed == true)
+        {
+            await RunGatewayActionAsync(() => Api.RefundRemainingAmountAsync(payment.Id));
+        }
+    }
+
+    private async Task RunGatewayActionAsync(Func<Task<GatewayTransactionResponse>> action)
+    {
+        busy = true;
+        try
+        {
+            ShowResult(await action());
+        }
+        catch (HttpRequestException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            busy = false;
+        }
+
+        await LoadPaymentsAsync();
+    }
+
+    private void ShowResult(GatewayTransactionResponse result)
+    {
+        if (result.ErrorMessage is null)
+        {
+            Snackbar.Add(result.Status.ToString(), Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(result.ErrorMessage, Severity.Error);
+        }
+    }
+}

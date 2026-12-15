@@ -1,0 +1,63 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <AuthorizeView>
+            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@(() => drawerOpen = !drawerOpen)" />
+        </AuthorizeView>
+        <MudText Typo="Typo.h6">Payment Orchestrator</MudText>
+        <MudSpacer />
+        <AuthorizeView>
+            <MudText Class="mr-4">@context.User.Identity?.Name</MudText>
+            <form action="/account/logout" method="post">
+                <AntiforgeryToken />
+                <MudButton ButtonType="ButtonType.Submit" Color="Color.Inherit">Log out</MudButton>
+            </form>
+        </AuthorizeView>
+    </MudAppBar>
+    <AuthorizeView>
+        <MudDrawer @bind-Open="drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="1">
+            <NavMenu />
+        </MudDrawer>
+    </AuthorizeView>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+            <ErrorBoundary @ref="errorBoundary">
+                <ChildContent>@Body</ChildContent>
+                <ErrorContent>
+                    <MudAlert Severity="Severity.Error">
+                        @(context is UnauthorizedAccessException or HttpRequestException ? context.Message : "Something went wrong. Reload the page.")
+                    </MudAlert>
+                    @if (context is UnauthorizedAccessException)
+                    {
+                        <form action="/account/logout" method="post" class="mt-4">
+                            <AntiforgeryToken />
+                            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Log in again</MudButton>
+                        </form>
+                    }
+                </ErrorContent>
+            </ErrorBoundary>
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private bool drawerOpen = true;
+    private ErrorBoundary? errorBoundary;
+
+    protected override void OnParametersSet()
+    {
+        errorBoundary?.Recover();
+    }
+}

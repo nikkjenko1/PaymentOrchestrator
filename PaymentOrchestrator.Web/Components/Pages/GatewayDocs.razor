@@ -1,0 +1,66 @@
+@page "/gateway-docs"
+@attribute [Authorize]
+@inject PaymentApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Gateway docs</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-2">Gateway documentation</MudText>
+<MudText Class="mb-4">
+    The API sends one request to the documentation of each gateway. This shows that the service can reach the internet.
+    It uses no gateway account.
+</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CheckAsync" Disabled="checking" Class="mb-4">
+    @(checking ? "Checking..." : "Check again")
+</MudButton>
+
+<MudDataGrid Items="results" Dense="true" Hover="true" SortMode="SortMode.None" Loading="checking">
+    <Columns>
+        <PropertyColumn Property="r => r.Gateway" />
+        <TemplateColumn Title="Documentation">
+            <CellTemplate>
+                <MudLink Href="@context.Item.Url" Target="_blank">@context.Item.Title</MudLink>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Result">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Color="@(context.Item.Reachable ? Color.Success : Color.Error)">
+                    @(context.Item.Reachable ? "Reachable" : "Not reachable")
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn Property='r => r.StatusCode == null ? "-" : r.StatusCode.ToString()' Title="HTTP status" />
+        <PropertyColumn Property='r => r.ElapsedMilliseconds + " ms"' Title="Time" />
+        <PropertyColumn Property="r => r.CheckedAt.LocalDateTime" Title="Checked at" />
+        <PropertyColumn Property="r => r.Error" />
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<GatewayDocsResponse> results = [];
+    private bool checking;
+
+    protected override Task OnInitializedAsync()
+    {
+        return CheckAsync();
+    }
+
+    private async Task CheckAsync()
+    {
+        checking = true;
+        try
+        {
+            results = await Api.CheckGatewayDocsAsync();
+        }
+        catch (HttpRequestException ex)
+        {
+            results = [];
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            checking = false;
+        }
+    }
+}

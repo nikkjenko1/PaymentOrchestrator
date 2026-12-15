@@ -1,0 +1,7 @@
+Package: ngrok
+Pin: origin ngrok-agent.s3.amazonaws.com
+Pin-Priority: 500
+
+Package: *
+Pin: origin ngrok-agent.s3.amazonaws.com
+Pin-Priority: -1

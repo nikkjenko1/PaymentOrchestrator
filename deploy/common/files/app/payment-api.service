@@ -1,0 +1,33 @@
+[Unit]
+Description=Payment Orchestrator API
+Requires=postgresql.service
+After=network.target postgresql.service
+
+[Service]
+User=payment-api
+# The content root is the working directory.
+WorkingDirectory=/opt/payment-orchestrator/api
+ExecStart=/usr/bin/dotnet /opt/payment-orchestrator/api/PaymentOrchestrator.dll
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
+Environment="ConnectionStrings__Default=Host=/var/run/postgresql;Database=payment_orchestrator;Username=payment-api"
+Environment=DataProtection__EncryptKeys=true
+Environment=DataProtection__CertificatePath=/etc/payment-orchestrator/dataprotection.pfx
+# Keep the trailing slash. The monitoring route uses relative paths, which need it with a base path.
+Environment=Prometheus__BaseUrl=http://127.0.0.1:9090/prometheus/
+EnvironmentFile=/etc/payment-orchestrator/api.env
+StateDirectory=payment-api
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# No MemoryDenyWriteExecute: the .NET JIT writes machine code to memory and then runs it.
+
+[Install]
+WantedBy=multi-user.target

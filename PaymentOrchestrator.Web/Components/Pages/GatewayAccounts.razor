@@ -1,0 +1,31 @@
+@page "/gateway-accounts"
+@attribute [Authorize]
+@inject PaymentApi Api
+
+<PageTitle>Gateway accounts</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">My gateway accounts</MudText>
+
+@if (accounts.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">You have no gateway account yet. Ask an administrator to add one.</MudAlert>
+}
+else
+{
+    <MudDataGrid Items="accounts" Dense="true" Hover="true" SortMode="SortMode.None">
+        <Columns>
+            <PropertyColumn Property="a => a.GatewayCode" Title="Gateway" />
+            <PropertyColumn Property='a => a.Sandbox ? "Sandbox" : "Production"' Title="Mode" />
+            <PropertyColumn Property="a => a.Id" />
+        </Columns>
+    </MudDataGrid>
+}
+
+@code {
+    private List<GatewayAccountResponse> accounts = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        accounts = await Api.GetGatewayAccountsAsync();
+    }
+}

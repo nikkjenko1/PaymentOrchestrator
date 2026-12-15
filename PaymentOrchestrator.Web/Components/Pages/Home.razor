@@ -1,0 +1,50 @@
+@page "/"
+@attribute [Authorize]
+@inject PaymentApi Api
+
+<PageTitle>Dashboard</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">Dashboard</MudText>
+
+<MudGrid>
+    @foreach ((string label, int value) in tiles)
+    {
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.body2">@label</MudText>
+                <MudText Typo="Typo.h4">@value</MudText>
+            </MudPaper>
+        </MudItem>
+    }
+</MudGrid>
+
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Recent transactions</MudText>
+<MudDataGrid Items="recent" Dense="true" Hover="true" SortMode="SortMode.None">
+    <Columns>
+        <PropertyColumn Property="t => t.CreatedAt.LocalDateTime" Title="Created" />
+        <PropertyColumn Property="t => t.GatewayCode" Title="Gateway" />
+        <PropertyColumn Property="t => t.Operation" />
+        <PropertyColumn Property="t => t.Status" />
+        <TemplateColumn Title="Amount"><CellTemplate>@PaymentApi.DisplayAmount(context.Item)</CellTemplate></TemplateColumn>
+        <PropertyColumn Property="t => t.MerchantReference" Title="Reference" />
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<(string Label, int Value)> tiles = [];
+    private IEnumerable<TransactionResponse> recent = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        List<TransactionResponse> transactions = await Api.GetTransactionsAsync();
+        List<TransactionResponse> payments = [.. transactions.Where(t => t.Operation == TransactionOperation.Debit)];
+        tiles =
+        [
+            ("Payments", payments.Count),
+            ("Succeeded", payments.Count(t => t.Status == TransactionStatus.Succeeded)),
+            ("Waiting for payer", payments.Count(t => t.Status is TransactionStatus.Pending or TransactionStatus.RedirectRequired)),
+            ("Refunds", transactions.Count(t => t.Operation == TransactionOperation.Refund))
+        ];
+        recent = transactions.Take(10);
+    }
+}

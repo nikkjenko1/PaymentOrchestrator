@@ -1,0 +1,20 @@
+.login-fields label {
+    display: block;
+    margin-top: 16px;
+    font-size: 0.75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.login-fields ::deep input {
+    width: 100%;
+    padding: 6px 0;
+    border: 0;
+    border-bottom: 1px solid var(--mud-palette-lines-inputs);
+    outline: none;
+    font-size: 1rem;
+    background: transparent;
+}
+
+.login-fields ::deep input:focus {
+    border-bottom: 2px solid var(--mud-palette-primary);
+}

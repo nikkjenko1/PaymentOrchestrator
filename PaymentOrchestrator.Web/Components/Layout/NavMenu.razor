@@ -1,0 +1,21 @@
+<MudNavMenu>
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
+    <MudNavGroup Title="Cybersource" Icon="@Icons.Material.Filled.CreditCard" Expanded="true">
+        <MudNavLink Href="/cybersource/payment-links" Icon="@Icons.Material.Filled.Link">Payment links</MudNavLink>
+        <MudNavLink Href="/cybersource/refunds" Icon="@Icons.Material.Filled.Undo">Refunds</MudNavLink>
+    </MudNavGroup>
+    <MudNavGroup Title="Account" Icon="@Icons.Material.Filled.Person" Expanded="true">
+        <MudNavLink Href="/gateway-accounts" Icon="@Icons.Material.Filled.AccountBalance">Gateway accounts</MudNavLink>
+    </MudNavGroup>
+    <AuthorizeView Roles="@Roles.Admin">
+        <MudNavGroup Title="Admin" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="true">
+            <MudNavLink Href="/admin/users" Icon="@Icons.Material.Filled.People">Users</MudNavLink>
+            <MudNavLink Href="/admin/gateway-accounts" Icon="@Icons.Material.Filled.Settings">Gateway accounts</MudNavLink>
+            <MudNavLink Href="/admin/monitoring" Icon="@Icons.Material.Filled.MonitorHeart">Monitoring</MudNavLink>
+        </MudNavGroup>
+    </AuthorizeView>
+    <MudNavGroup Title="Help" Icon="@Icons.Material.Filled.Help" Expanded="true">
+        <MudNavLink Href="/gateway-docs" Icon="@Icons.Material.Filled.MenuBook">Gateway docs</MudNavLink>
+        <MudNavLink Href="/help/user-guide.pdf" Target="_blank" Icon="@Icons.Material.Filled.PictureAsPdf">User guide (PDF)</MudNavLink>
+    </MudNavGroup>
+</MudNavMenu>

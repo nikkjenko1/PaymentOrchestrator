@@ -1,0 +1,18 @@
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-24.04"
+  config.vm.box_version = "202510.26.0"
+  config.vm.hostname = "payment-orchestrator"
+  config.vm.network "private_network", ip: "192.168.56.10"
+  config.vm.synced_folder "../..", "/vagrant"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.cpus = 2
+    vb.memory = 4096
+    vb.customize ["modifyvm", :id, "--cpu-hotplug", "on", "--cpus", "3"]
+  end
+
+  # bash runs the script in place, so it finds steps/ next to it and needs no exec bit.
+  config.vm.provision "shell", inline: "bash /vagrant/deploy/common/provision.sh /vagrant"
+  # The host imports this file into its own trust store.
+  config.vm.provision "shell", inline: "mkdir -p /vagrant/deploy/vagrant/.ca && cp /etc/payment-orchestrator/ca/rootCA.pem /vagrant/deploy/vagrant/.ca/"
+end

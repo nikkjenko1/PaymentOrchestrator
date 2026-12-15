@@ -1,0 +1,7 @@
+version: 3
+agent:
+  web_addr: false
+  log: stdout
+  log_format: logfmt
+  update_check: false
+  console_ui: false

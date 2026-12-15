@@ -1,0 +1,7 @@
+modules:
+  http_2xx:
+    prober: http
+  https_2xx:
+    prober: http
+    http:
+      fail_if_not_ssl: true

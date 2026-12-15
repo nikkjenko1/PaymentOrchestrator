@@ -1,0 +1,42 @@
+#cloud-config
+hostname: payment-orchestrator
+timezone: Etc/UTC
+ssh_pwauth: false
+disable_root: true
+
+users:
+  - default
+  - name: payment-api
+    system: true
+    homedir: /var/lib/payment-api
+    shell: /usr/sbin/nologin
+  - name: payment-web
+    system: true
+    homedir: /var/lib/payment-web
+    shell: /usr/sbin/nologin
+  - name: payment-backup
+    system: true
+    homedir: /nonexistent
+    shell: /usr/sbin/nologin
+
+packages:
+  - git
+  - curl
+  - jq
+  - rsync
+  - ufw
+  - postgresql
+  - dotnet-sdk-10.0
+  - mkcert
+  - fail2ban
+  - nftables
+  - unattended-upgrades
+
+runcmd:
+  - |
+    set -e
+    git clone --depth 1 --branch v1.1 https://oauth2:GITHUB_TOKEN@github.com/devops-fri-26/sk-23-virtualization.git /usr/local/src/payment-orchestrator
+    git -C /usr/local/src/payment-orchestrator remote set-url origin https://github.com/devops-fri-26/sk-23-virtualization.git
+    bash /usr/local/src/payment-orchestrator/deploy/common/provision.sh /usr/local/src/payment-orchestrator
+
+final_message: "cloud-init ended after $UPTIME seconds. Run cloud-init status --long to see if the deploy passed."

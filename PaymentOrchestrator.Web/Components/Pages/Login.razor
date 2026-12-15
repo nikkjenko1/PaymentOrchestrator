@@ -1,0 +1,75 @@
+@page "/login"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.BearerToken
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject PaymentApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>Log in</PageTitle>
+
+<MudPaper Class="pa-6 mx-auto" Style="max-width: 400px">
+    <MudText Typo="Typo.h5">Log in</MudText>
+    <EditForm Model="Input" method="post" FormName="login" OnSubmit="SubmitAsync">
+        <div class="login-fields">
+            <label for="userName">User name</label>
+            <InputText id="userName" @bind-Value="Input.UserName" autocomplete="username" />
+            <label for="password">Password</label>
+            <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
+        </div>
+        @if (error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-4">@error</MudAlert>
+        }
+        <MudButton Class="mt-4" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Log in</MudButton>
+    </EditForm>
+</MudPaper>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private LoginInput Input { get => field ??= new(); set; }
+
+    private string? error;
+
+    private async Task SubmitAsync()
+    {
+        try
+        {
+            AccessTokenResponse? token = await Api.LogInAsync(Input.UserName, Input.Password);
+            if (token is null)
+            {
+                error = "The user name or the password is wrong.";
+                return;
+            }
+
+            MeResponse me = await Api.GetMeAsync(token.AccessToken);
+            ClaimsIdentity identity = new(
+                [
+                    new Claim(ClaimTypes.Name, me.UserName),
+                    new Claim(PaymentApi.AccessTokenClaim, token.AccessToken),
+                    .. me.Roles.Select(role => new Claim(ClaimTypes.Role, role))
+                ],
+                CookieAuthenticationDefaults.AuthenticationScheme);
+            await HttpContext.SignInAsync(
+                new ClaimsPrincipal(identity),
+                new AuthenticationProperties { ExpiresUtc = DateTimeOffset.UtcNow.AddSeconds(token.ExpiresIn) });
+        }
+        catch (HttpRequestException)
+        {
+            error = "The payment service is not available. Try again later.";
+            return;
+        }
+
+        Navigation.NavigateTo("/");
+    }
+
+    private sealed class LoginInput
+    {
+        public string UserName { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}

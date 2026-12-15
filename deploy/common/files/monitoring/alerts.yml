@@ -1,0 +1,63 @@
+groups:
+  - name: payment-orchestrator
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.instance }} (job {{ $labels.job }})."
+          runbook: README.md#alerts
+
+      - alert: AppNotReady
+        expr: probe_success == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The probe of {{ $labels.instance }} fails."
+          runbook: README.md#alerts
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The postgres exporter cannot connect to PostgreSQL."
+          runbook: README.md#alerts
+
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of / is free."
+          runbook: README.md#alerts
+
+      - alert: CertExpiresSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        labels:
+          severity: warning
+        annotations:
+          summary: "The cert of {{ $labels.instance }} expires in {{ $value | humanizeDuration }}."
+          runbook: README.md#alerts
+
+      - alert: SlowResponse
+        expr: probe_duration_seconds > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} needs {{ $value | humanizeDuration }} to answer."
+          runbook: README.md#alerts
+
+      - alert: AvailabilityBelowSlo
+        expr: avg_over_time(probe_success[7d]) < 0.99 and count_over_time(probe_success[7d]) > 5760
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} answered only {{ $value | humanizePercentage }} of the probes in 7 days."
+          runbook: README.md#alerts

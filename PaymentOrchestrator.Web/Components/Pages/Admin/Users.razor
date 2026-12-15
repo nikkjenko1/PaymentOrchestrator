@@ -1,0 +1,65 @@
+@page "/admin/users"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject PaymentApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Users</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">Users</MudText>
+
+<MudPaper Class="pa-4 mb-6">
+    <MudText Typo="Typo.h6" Class="mb-2">New user</MudText>
+    <MudStack Row="true" AlignItems="AlignItems.End">
+        <MudTextField @bind-Value="userName" Label="User name" />
+        <MudTextField @bind-Value="password" Label="Password" InputType="InputType.Password" />
+        <MudSelect T="string" @bind-Value="role" Label="Role">
+            <MudSelectItem Value="@Roles.User">@Roles.User</MudSelectItem>
+            <MudSelectItem Value="@Roles.Admin">@Roles.Admin</MudSelectItem>
+        </MudSelect>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync"
+                   Disabled="@(userName.Length == 0 || password.Length == 0)">Create</MudButton>
+    </MudStack>
+</MudPaper>
+
+<MudDataGrid Items="users" Dense="true" Hover="true" SortMode="SortMode.None">
+    <Columns>
+        <PropertyColumn Property="u => u.UserName" Title="User name" />
+        <TemplateColumn Title="Roles">
+            <CellTemplate>
+                @foreach (string userRole in context.Item.Roles)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="@(userRole == Roles.Admin ? Color.Secondary : Color.Default)">@userRole</MudChip>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn Property="u => u.Id" />
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<UserResponse> users = [];
+    private string userName = "";
+    private string password = "";
+    private string role = Roles.User;
+
+    protected override async Task OnInitializedAsync()
+    {
+        users = await Api.GetUsersAsync();
+    }
+
+    private async Task CreateAsync()
+    {
+        try
+        {
+            await Api.CreateUserAsync(new CreateUserRequest(userName, password, role));
+            Snackbar.Add($"The user {userName} is created.", Severity.Success);
+            (userName, password) = ("", "");
+        }
+        catch (HttpRequestException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+
+        users = await Api.GetUsersAsync();
+    }
+}

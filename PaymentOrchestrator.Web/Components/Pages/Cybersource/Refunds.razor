@@ -1,0 +1,27 @@
+@page "/cybersource/refunds"
+@attribute [Authorize]
+@inject PaymentApi Api
+
+<PageTitle>Refunds</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">Refunds</MudText>
+
+<MudDataGrid Items="refunds" Dense="true" Hover="true" SortMode="SortMode.None">
+    <Columns>
+        <PropertyColumn Property="r => r.CreatedAt.LocalDateTime" Title="Created" />
+        <PropertyColumn Property="r => r.Status" />
+        <TemplateColumn Title="Amount"><CellTemplate>@PaymentApi.DisplayAmount(context.Item)</CellTemplate></TemplateColumn>
+        <PropertyColumn Property="r => r.MerchantReference" Title="Reference" />
+        <PropertyColumn Property="r => r.Error" />
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<TransactionResponse> refunds = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        refunds = [.. (await Api.GetTransactionsAsync())
+            .Where(t => t.GatewayCode == GatewayCodes.Cybersource && t.Operation == TransactionOperation.Refund)];
+    }
+}

@@ -1,0 +1,128 @@
+@page "/admin/gateway-accounts"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject PaymentApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Manage gateway accounts</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">Manage gateway accounts</MudText>
+
+<MudPaper Class="pa-4 mb-6">
+    <MudText Typo="Typo.h6" Class="mb-2">Add or replace an account</MudText>
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudSelect T="string" @bind-Value="gatewayCode" Label="Gateway">
+                <MudSelectItem Value="@GatewayCodes.Cybersource">@GatewayCodes.Cybersource</MudSelectItem>
+                <MudSelectItem Value="@GatewayCodes.AllSecure">@GatewayCodes.AllSecure</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudSelect T="string" @bind-Value="userId" Label="User">
+                @foreach (UserResponse user in users)
+                {
+                    <MudSelectItem Value="user.Id">@user.UserName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudSwitch T="bool" @bind-Value="sandbox" Label="Sandbox" Color="Color.Primary" />
+        </MudItem>
+
+        @if (gatewayCode == GatewayCodes.Cybersource)
+        {
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="merchantId" Label="Merchant id" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="keyId" Label="Key id" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="secretKey" Label="Secret key" InputType="InputType.Password" /></MudItem>
+        }
+        else
+        {
+            <MudItem xs="12" md="3"><MudTextField @bind-Value="apiKey" Label="API key" /></MudItem>
+            <MudItem xs="12" md="3"><MudTextField @bind-Value="apiUser" Label="API user" /></MudItem>
+            <MudItem xs="12" md="3"><MudTextField @bind-Value="apiPassword" Label="API password" InputType="InputType.Password" /></MudItem>
+            <MudItem xs="12" md="3"><MudTextField @bind-Value="sharedSecret" Label="Shared secret" InputType="InputType.Password" /></MudItem>
+        }
+
+        <MudItem xs="12">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsComplete)" OnClick="SaveAsync">Save account</MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudDataGrid Items="accounts" Dense="true" Hover="true" SortMode="SortMode.None">
+    <Columns>
+        <PropertyColumn Property="a => UserName(a.UserId)" Title="User" />
+        <PropertyColumn Property="a => a.GatewayCode" Title="Gateway" />
+        <PropertyColumn Property='a => a.Sandbox ? "Sandbox" : "Production"' Title="Mode" />
+        <PropertyColumn Property="a => a.Id" />
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<UserResponse> users = [];
+    private List<GatewayAccountResponse> accounts = [];
+
+    private string gatewayCode = GatewayCodes.Cybersource;
+    private string? userId;
+    private bool sandbox = true;
+
+    private string merchantId = "";
+    private string keyId = "";
+    private string secretKey = "";
+
+    private string apiKey = "";
+    private string apiUser = "";
+    private string apiPassword = "";
+    private string sharedSecret = "";
+
+    private bool IsComplete => userId is not null && (gatewayCode == GatewayCodes.Cybersource
+        ? AllFilled(merchantId, keyId, secretKey)
+        : AllFilled(apiKey, apiUser, apiPassword, sharedSecret));
+
+    protected override async Task OnInitializedAsync()
+    {
+        users = await Api.GetUsersAsync();
+        accounts = await Api.GetAllGatewayAccountsAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            if (gatewayCode == GatewayCodes.Cybersource)
+            {
+                await Api.SaveCybersourceAccountAsync(
+                    new SaveCybersourceAccountRequest(userId!, sandbox, new CybersourceCredentials(merchantId, keyId, secretKey)));
+            }
+            else
+            {
+                await Api.SaveAllSecureAccountAsync(
+                    new SaveAllSecureAccountRequest(userId!, sandbox, new AllSecureCredentials(apiKey, apiUser, apiPassword, sharedSecret)));
+            }
+
+            Snackbar.Add("The account is saved.", Severity.Success);
+            ClearCredentials();
+        }
+        catch (HttpRequestException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+
+        accounts = await Api.GetAllGatewayAccountsAsync();
+    }
+
+    private void ClearCredentials()
+    {
+        (merchantId, keyId, secretKey) = ("", "", "");
+        (apiKey, apiUser, apiPassword, sharedSecret) = ("", "", "", "");
+    }
+
+    private string UserName(string accountUserId)
+    {
+        return users.FirstOrDefault(u => u.Id == accountUserId)?.UserName ?? accountUserId;
+    }
+
+    private static bool AllFilled(params string[] values)
+    {
+        return values.All(value => value.Length > 0);
+    }
+}

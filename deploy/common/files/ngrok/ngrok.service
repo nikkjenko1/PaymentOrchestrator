@@ -1,0 +1,36 @@
+[Unit]
+Description=ngrok agent for the public URL of the Payment Orchestrator
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/payment-orchestrator/ngrok.env
+ExecStart=/usr/local/bin/ngrok http https://127.0.0.1:443 --config /etc/payment-orchestrator/ngrok.yml --inspect=false --upstream-tls-verify --upstream-tls-verify-cas /etc/payment-orchestrator/ca/rootCA.pem --url=${NGROK_URL}
+Restart=on-failure
+RestartSec=10
+UMask=0077
+ProtectHome=yes
+PrivateDevices=yes
+PrivateUsers=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

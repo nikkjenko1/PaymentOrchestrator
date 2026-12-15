@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="PaymentOrchestrator/PaymentOrchestrator.csproj" />
+  <Project Path="PaymentOrchestrator.Contracts/PaymentOrchestrator.Contracts.csproj" />
+  <Project Path="PaymentOrchestrator.Web/PaymentOrchestrator.Web.csproj" />
+  <Project Path="PaymentOrchestrator.Tests/PaymentOrchestrator.Tests.csproj" />
+</Solution>
